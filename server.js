@@ -11,16 +11,16 @@ const passportJWT = require("passport-jwt");
 
 const HTTP_PORT = process.env.PORT || 8080;
 
-// jwt setup, secret comes from .env
+// jwt setup, secret comes from .env so its not hardcoded
 let ExtractJwt = passportJWT.ExtractJwt;
 let JwtStrategy = passportJWT.Strategy;
 
 let jwtOptions = {
-    jwtFromRequest: ExtractJwt.fromAuthHeaderWithScheme("jwt"),
+    jwtFromRequest: ExtractJwt.fromAuthHeaderWithScheme("jwt"), // looks for "JWT token" in the Authorization header
     secretOrKey: process.env.JWT_SECRET
 };
 
-// only using _id and userName since our users don't have fullName or role
+// only _id and userName since our users dont have fullName or role
 let strategy = new JwtStrategy(jwtOptions, function (jwt_payload, next) {
     if (jwt_payload) {
         next(null, { _id: jwt_payload._id, userName: jwt_payload.userName });
@@ -33,7 +33,7 @@ passport.use(strategy);
 
 app.use(express.json());
 app.use(cors());
-app.use(passport.initialize());
+app.use(passport.initialize()); // has to come after app is made
 
 app.post("/api/user/register", (req, res) => {
     userService.registerUser(req.body)
@@ -47,13 +47,13 @@ app.post("/api/user/register", (req, res) => {
 app.post("/api/user/login", (req, res) => {
     userService.checkUser(req.body)
     .then((user) => {
-        // payload is what ends up inside the token
+        // this is what goes inside the token
         let payload = {
             _id: user._id,
             userName: user.userName
         };
 
-        let token = jwt.sign(payload, process.env.JWT_SECRET);
+        let token = jwt.sign(payload, process.env.JWT_SECRET); // signed with the secret so the api can check it later
 
         res.json({ "message": "login successful", "token": token });
     }).catch(msg => {
@@ -61,6 +61,7 @@ app.post("/api/user/login", (req, res) => {
     });
 });
 
+// the 3 favourites routes are protected, no valid token = unauthorized
 app.get("/api/user/favourites", passport.authenticate("jwt", { session: false }), (req, res) => {
     userService.getFavourites(req.user._id)
     .then(data => {
